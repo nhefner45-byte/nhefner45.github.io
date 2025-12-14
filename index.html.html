@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wellness & Recovery Tracker - Pro</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--accent:#38bdf8;--text:#e5e7eb;--muted:#94a3b8;--good:#22c55e;--warn:#facc15;--bad:#ef4444}
+*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text)}
+header{text-align:center;padding:20px;background:#020617}
+main{padding:20px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+h2{margin-top:0;color:var(--accent)}
+label{display:block;margin-top:10px;font-size:14px}
+input,select,textarea{width:100%;padding:8px;margin-top:4px;border-radius:8px;border:none;background:#020617;color:var(--text)}
+button{margin-top:14px;padding:10px;border-radius:10px;border:none;background:var(--accent);font-weight:bold;cursor:pointer}
+button:hover{opacity:.9}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+canvas{background:#020617;border-radius:10px;margin-top:10px}
+.diagram svg{width:100%;max-width:300px;display:block;margin:auto}
+.diagram rect{fill:#334155;cursor:pointer}
+.diagram rect.active{fill:var(--bad)}
+.recovery-score{font-size:22px;font-weight:bold;margin-top:10px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h1>Wellness & Recovery Tracker - Pro</h1>
+<p class="tag">Advanced Sports Recovery • Baseball Focus • Multi-level PDF Report</p>
+</header>
+<main>
+
+<!-- Profile & Daily Needs -->
+<div class="card">
+<h2>Profile & Daily Needs</h2>
+<label>Age</label><input id="age" type="number">
+<label>Sex</label><select id="sex"><option value="male">Male</option><option value="female">Female</option></select>
+<label>Weight (lbs)</label><input id="weight" type="number">
+<label>Height (inches)</label><input id="height" type="number">
+<label>Activity Level</label><select id="activity"><option value="1.2">Sedentary</option><option value="1.375">Light</option><option value="1.55">Moderate</option><option value="1.725">Very Active</option></select>
+<button onclick="calculateNeeds()">Calculate Daily Needs</button>
+<p id="needs" class="tag"></p>
+</div>
+
+<!-- Body Diagram Front/Back -->
+<div class="card diagram">
+<h2>Clickable Body Diagram</h2>
+<p class="tag">Front/Back toggle to select areas</p>
+<button onclick="toggleBodyView()">Toggle Front/Back</button>
+<svg id="bodyDiagram" viewBox="0 0 100 260">
+  <!-- Front default -->
+  <rect x="40" y="0" width="20" height="40" data-part="Neck"/>
+  <rect x="25" y="40" width="50" height="50" data-part="Upper Back"/>
+  <rect x="25" y="90" width="50" height="40" data-part="Lower Back"/>
+  <rect x="10" y="40" width="15" height="60" data-part="Shoulder Left"/>
+  <rect x="75" y="40" width="15" height="60" data-part="Shoulder Right"/>
+  <rect x="35" y="130" width="30" height="40" data-part="Hip"/>
+  <rect x="30" y="170" width="15" height="60" data-part="Quad Left"/>
+  <rect x="55" y="170" width="15" height="60" data-part="Quad Right"/>
+</svg>
+</div>
+
+<!-- Pain & Sport Inputs -->
+<div class="card">
+<h2>Pain & Soreness Intake</h2>
+<label>Sport Context</label>
+<div class="row">
+<label><input type="checkbox" class="context" value="Throwing Arm"> Throwing Arm</label>
+<label><input type="checkbox" class="context" value="Hitting"> Hitting</label>
+<label><input type="checkbox" class="context" value="Running/Sprinting"> Running / Sprinting</label>
+<label><input type="checkbox" class="context" value="Fielding"> Fielding</label>
+</div>
+<label>Pain Type</label><select id="painType"><option>Sharp</option><option>Dull</option><option>Aching</option><option>Stiff</option></select>
+<label>Movement increases pain?</label><select id="movementPain"><option>No</option><option>Yes</option></select>
+<label>Radiating pain?</label><select id="radiating"><option>No</option><option>Yes</option></select>
+<label>Overall Pain (0–10)</label><input id="pain" type="range" min="0" max="10">
+<label>Upper Body Soreness</label><input id="upper" type="range" min="0" max="10">
+<label>Lower Body Soreness</label><input id="lower" type="range" min="0" max="10">
+<label>Hydration (cups)</label><input id="water" type="number">
+</div>
+
+<!-- Vitals & Sleep -->
+<div class="card">
+<h2>Vitals & Sleep</h2>
+<label>Resting HR</label><input id="hr" type="number">
+<label>Sleep (hrs)</label><input id="sleep" type="number" step="0.1">
+</div>
+
+<!-- Recovery Plan -->
+<div class="card">
+<h2>Recovery Plan</h2>
+<p class="recovery-score" id="score">Recovery Score: --</p>
+<button onclick="generatePlan()">Generate Professional Plan</button>
+<button onclick="exportPDF()">Export Multi-Page PDF Report</button>
+<ul id="plan"></ul>
+</div>
+
+<!-- Timelines -->
+<div class="card">
+<h2>Weekly & Monthly Averages</h2>
+<canvas id="painChart" width="300" height="150"></canvas>
+<canvas id="sleepChart" width="300" height="150"></canvas>
+<canvas id="hrChart" width="300" height="150"></canvas>
+</div>
+
+</main>
+<script>
+const fields=document.querySelectorAll('input,select');
+fields.forEach(f=>{const s=localStorage.getItem(f.id);if(s!==null)f.value=s;f.addEventListener('input',()=>localStorage.setItem(f.id,f.value));});
+const activeParts=new Set();
+let bodyView='front';
+function toggleBodyView(){bodyView=bodyView==='front'?'back':'front';updateDiagram();}
+function updateDiagram(){const svg=document.getElementById('bodyDiagram');svg.innerHTML='';if(bodyView==='front'){svg.innerHTML=`<rect x="40" y="0" width="20" height="40" data-part="Neck"/><rect x="25" y="40" width="50" height="50" data-part="Upper Back"/><rect x="25" y="90" width="50" height="40" data-part="Lower Back"/><rect x="10" y="40" width="15" height="60" data-part="Shoulder Left"/><rect x="75" y="40" width="15" height="60" data-part="Shoulder Right"/><rect x="35" y="130" width="30" height="40" data-part="Hip"/><rect x="30" y="170" width="15" height="60" data-part="Quad Left"/><rect x="55" y="170" width="15" height="60" data-part="Quad Right"/>`;}else{svg.innerHTML=`<rect x="40" y="0" width="20" height="40" data-part="Neck Back"/><rect x="25" y="40" width="50" height="50" data-part="Upper Back Back"/><rect x="25" y="90" width="50" height="40" data-part="Lower Back Back"/><rect x="10" y="40" width="15" height="60" data-part="Shoulder Left Back"/><rect x="75" y="40" width="15" height="60" data-part="Shoulder Right Back"/><rect x="35" y="130" width="30" height="40" data-part="Hip Back"/><rect x="30" y="170" width="15" height="60" data-part="Hamstring Left"/><rect x="55" y="170" width="15" height="60" data-part="Hamstring Right"/>`;}
+document.querySelectorAll('#bodyDiagram rect').forEach(r=>{r.addEventListener('click',()=>{const p=r.dataset.part;r.classList.toggle('active');activeParts.has(p)?activeParts.delete(p):activeParts.add(p);});});}
+updateDiagram();
+function calculateNeeds(){const a=+age.value,w=+weight.value,h=+height.value;if(!a||!w||!h)return;const kg=w*0.4536,cm=h*2.54;const bmr=sex.value==='male'?10*kg+6.25*cm-5*a+5:10*kg+6.25*cm-5*a-161;const tdee=Math.round(bmr*activity.value);needs.textContent=`Daily Calories: ${tdee}`;}
+function generatePlan(){plan.innerHTML='';let contexts=[...document.querySelectorAll('.context:checked')].map(c=>c.value);
+plan.innerHTML+='<li><strong>Sports & Baseball-Focused Recovery Plan</strong></li>';
+let score=10-(+pain.value/10*5+(+upper.value+ +lower.value)/20);score=Math.max(0,Math.min(10,score));document.getElementById('score').textContent=`Recovery Score: ${score}`;
+if(score>=7)document.getElementById('score').style.color='#22c55e';
+else if(score>=4)document.getElementById('score').style.color='#facc15';
+else document.getElementById('score').style.color='#ef4444';
+if(radiating.value==='Yes'&&painType.value==='Sharp')plan.innerHTML+='<li>⚠ Red Flag: Sharp radiating pain. Seek professional evaluation.</li>';
+if(movementPain.value==='Yes')plan.innerHTML+='<li>Movement sensitivity: Limit explosive actions.</li>';
+contexts.forEach(ctx=>{const map={'Throwing Arm':'Rotator cuff + scapular stability. No max throws.','Hitting':'Thoracic & hip rotation. Limit swings.','Running/Sprinting':'Hamstring & calf recovery. No max sprints.','Fielding':'Deceleration & shoulder control. Avoid diving plays.'};plan.innerHTML+=`<li><strong>${ctx}:</strong> ${map[ctx]}</li>`;});
+activeParts.forEach(p=>{const map={'Neck':'Chin tucks, posture.','Upper Back':'Thoracic extension, band pull-aparts.','Lower Back':'Cat-cow, bird dogs.','Shoulder':'External rotations, Y-T-Ws.','Hip':'Hip flexor & glute activation.','Quad':'Foam roll, quad stretch.'};plan.innerHTML+=`<li><strong>${p}:</strong> ${map[p]}</li>`;});
+plan.innerHTML+='<li>Training Adjustment: Reduce volume/intensity by 30–50%, maintain low-intensity skills.</li>';
+plan.innerHTML+='<li>Recovery Modalities: Mobility, soft tissue, hydration, sleep ≥8hrs.</li>';
+saveHistory();drawCharts();}
+function saveHistory(){const h=JSON.parse(localStorage.getItem('history')||'[]');h.push({pain:+pain.value,upper:+upper.value,lower:+lower.value,sleep:+sleep.value,hr:+hr.value,date:new Date().toLocaleDateString()});localStorage.setItem('history',JSON.stringify(h.slice(-30)));}
+function drawCharts(){const h=JSON.parse(localStorage.getItem('history')||'[]');draw('painChart',h.map(x=>x.pain));draw('sleepChart',h.map(x=>x.sleep));draw('hrChart',h.map(x=>x.hr));}
+function draw(id,data){const c=document.getElementById(id),ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle='#38bdf8';ctx.beginPath();data.forEach((v,i)=>{const x=i/(data.length-1||1)*c.width;const y=c.height-(v/10)*c.height;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+function exportPDF(){const {jsPDF}=window.jspdf;const pdf=new jsPDF();const h=JSON.parse(localStorage.getItem('history')||'[]');pdf.text('Wellness & Recovery Report',10,10);let y=20;h.forEach(entry=>{pdf.text(`${entry.date} - Pain:${entry.pain} Upper:${entry.upper} Lower:${entry.lower} Sleep:${entry.sleep}hrs HR:${entry.hr}`,10,y);y+=10;if(y>280){pdf.addPage();y=20;}});pdf.save('Pro_Recovery_Report.pdf');}
+window.onload=()=>{updateDiagram();drawCharts();};
+</script>
+</body>
+</html>
+
